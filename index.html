@@ -58,6 +58,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px soli
 /* Lesen */
 .reader-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
 .story{font-family:var(--f-story);font-size:1.32rem;line-height:1.75;max-width:62ch}
+.story.big{font-size:1.85rem;line-height:1.9;letter-spacing:.01em;word-spacing:.08em}
 .story .w{border-radius:4px;transition:color .25s}
 .story .w.read{color:var(--read)}
 .story .w.here{box-shadow:0 2px 0 var(--lamp)}
@@ -1353,7 +1354,43 @@ Von diesem Tag an summte Walter jeden Morgen ganz leise, damit Kuno ausschlafen 
 
 Denn manchmal ist das, was andere an dir zu viel finden, genau das, was eines Tages gebraucht wird.
 
-[sound:meeresgruss]Ende.[/sound]` }];
+[sound:meeresgruss]Ende.[/sound]` },
+{ id:'funkel', big:true, title:'Funkel, der kleine Stern', theme:'Zum Selberlesen · Gute Nacht', text:
+`Hoch oben am Himmel wohnte ein kleiner Stern. Er hieß Funkel. Funkel war der kleinste Stern von allen. Aber er war sehr neugierig.
+
+Jede Nacht schaute Funkel hinunter auf die Erde. Er sah Häuser, Bäume und viele kleine Lichter. „Wie es da unten wohl ist?“, fragte er sich.
+
+Eines Nachts hielt er es nicht mehr aus. Er rutschte ganz leise vom Himmel. [sound:sternklang]Kling![/sound] Schon war er unten.
+
+Funkel landete im Schnee. Es war kalt. [sound:wind]Der Wind pfiff[/sound] durch die Bäume. Funkel bekam ein bisschen Angst.
+
+Da saß eine Eule auf einem Ast. [sound:eule]Die Eule rief leise[/sound]. „Hallo, kleiner Stern“, sagte sie. „Was machst du denn hier unten?“
+
+„Ich wollte die Erde sehen“, sagte Funkel. „Aber jetzt ist mir kalt.“
+
+„Komm mit“, sagte die Eule. „Ich zeige dir etwas Schönes.“
+
+Funkel setzte sich auf den Rücken der Eule. Sie flogen über die Dächer. Es fing an zu schneien. [sound:schneeflocken]Die Flocken tanzten[/sound] um sie herum.
+
+Vor einem Fenster blieben sie stehen. Drinnen war es warm. [sound:kamin]Im Ofen knisterte ein Feuer[/sound]. Am Fenster stand ein Weihnachtsbaum mit vielen Lichtern. Und in einem Bett schlief ein Kind. Es lächelte im Traum.
+
+„Oh“, flüsterte Funkel. „Wie schön das ist.“
+
+„Weißt du was?“, sagte die Eule. „Das Kind hat heute Abend aus dem Fenster geschaut. Es hat einen ganz kleinen Stern gesehen und sich etwas gewünscht. Das warst du.“
+
+Funkel staunte. „Ich?“
+
+„Ja, du“, sagte die Eule. „Auch ein kleiner Stern kann ein großes Leuchten schenken.“
+
+Funkel wurde ganz warm ums Herz. Er leuchtete so hell wie noch nie.
+
+Dann brachte die Eule ihn zurück. Ganz hoch, bis zum Himmel. Funkel setzte sich wieder an seinen Platz. Er schaute hinunter auf das Fenster mit dem schlafenden Kind.
+
+„Gute Nacht“, flüsterte Funkel. „Schlaf schön.“
+
+[sound:gloeckchen]Und dann funkelte er[/sound], die ganze Nacht lang.
+
+[sound:sternklang]Ende.[/sound]` }];
 
 const store = {
   load(){ try{ return JSON.parse(localStorage.getItem('vorlese-geschichten')||'[]'); }catch(e){ return []; } },
@@ -1425,7 +1462,7 @@ function openStory(s){
   app.innerHTML=`<div class="reader-head"><button class="btn ghost" id="back">← Bibliothek</button><span class="status" id="status"><span class="dot"></span><span id="stxt">Bereit</span></span></div>
   <p class="eyebrow">${s.theme||'Geschichte'}</p><h1 style="margin-bottom:20px">${s.title}</h1>
   <p class="msg" id="msg" hidden></p>
-  <div class="story" id="story">${parsed.html}</div>
+  <div class="story${s.big?' big':''}" id="story">${parsed.html}</div>
   <p class="heard" id="heard"></p>`;
   app.querySelector('#back').onclick=showLibrary;
   const st=app.querySelector('#story');
