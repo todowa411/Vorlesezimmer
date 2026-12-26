@@ -1497,23 +1497,72 @@ function parse(text,lines){
 /* ---------- Mitlesen: gehörte Wörter dem Text zuordnen ---------- */
 function lev(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++)d[0][j]=j;
   for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
-function same(h,s){ if(!h||!s) return false; if(h===s) return true; if(h.length<4||s.length<4) return false; return lev(h,s)/Math.max(h.length,s.length)<=0.34; }
+/* Kölner Phonetik: gleich klingende Wörter bekommen denselben Code (Ida/Ita, Specht/Spächt) */
+const phonCache=new Map();
+function phon(w){
+  if(phonCache.has(w)) return phonCache.get(w);
+  const s=w.replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'s').replace(/ph/g,'f').replace(/[^a-z]/g,'');
+  let out='', prev='';
+  for(let i=0;i<s.length;i++){
+    const c=s[i], b=s[i-1]||'', n=s[i+1]||''; let k='';
+    if('aeijouy'.includes(c)) k='0';
+    else if(c==='h') k='-';
+    else if(c==='b') k='1';
+    else if(c==='p') k= n==='h'?'3':'1';
+    else if(c==='d'||c==='t') k= 'csz'.includes(n)?'8':'2';
+    else if('fvw'.includes(c)) k='3';
+    else if('gkq'.includes(c)) k='4';
+    else if(c==='c'){ if(i===0) k='ahkloqrux'.includes(n)?'4':'8'; else k=('sz'.includes(b)||!'ahkoqux'.includes(n))?'8':'4'; }
+    else if(c==='x') k= 'ckq'.includes(b)?'8':'48';
+    else if(c==='l') k='5';
+    else if(c==='m'||c==='n') k='6';
+    else if(c==='r') k='7';
+    else if(c==='s'||c==='z') k='8';
+    if(k==='-'){ continue; }
+    if(k!==prev) out+=k; prev=k;
+  }
+  out=out?out[0]+out.slice(1).replace(/0/g,''):'';
+  phonCache.set(w,out); return out;
+}
+/* Zahlen: Erkennung liefert mal "1", mal "eins"/"ein"/"eine" */
+const NUM={'0':'null','1':'ein','2':'zwei','3':'drei','4':'vier','5':'fünf','6':'sechs','7':'sieben','8':'acht','9':'neun','10':'zehn','11':'elf','12':'zwölf'};
+function canon(w){ if(NUM[w]) return NUM[w]; if(/^(ein|eine|einen|einem|einer|eins)$/.test(w)) return 'ein'; return w; }
+function same(h,s){
+  if(!h||!s) return false;
+  h=canon(h); s=canon(s);
+  if(h===s) return true;
+  const L=Math.max(h.length,s.length), m=Math.min(h.length,s.length);
+  if(m>=4 && phon(h).length>=3 && phon(h)===phon(s) && Math.abs(h.length-s.length)<=2) return true;   // klingt gleich
+  if(m<3) return false;
+  if(m===3) return L<=4 && lev(h,s)<=1;                                         // kurze Wörter: ein Tippfehler
+  if(m>=5 && (s.startsWith(h)||h.startsWith(s)) && m/L>=0.6) return true;        // abgeschnitten / Endung
+  return lev(h,s)/L<=0.34;
+}
+/* Wie gut passt Gehörtes an Stelle j? 1 = ein Wort, 2 = zwei gehörte Wörter = ein Textwort (oder umgekehrt) */
+function matchAt(heard,k,story,j){
+  if(same(heard[k],story[j])) return {h:1,s:1};
+  if(k+1<heard.length && heard[k].length+heard[k+1].length>=6 && same(heard[k]+heard[k+1],story[j])) return {h:2,s:1};   // "Weihnachts mann"
+  if(k+2<heard.length && story[j].length>=7 && same(heard[k]+heard[k+1]+heard[k+2],story[j])) return {h:3,s:1};   // langsam in Silben gelesen
+  if(j+1<story.length && story[j].length+story[j+1].length>=6 && same(heard[k],story[j]+story[j+1])) return {h:1,s:2};   // "Gutenacht"
+  return null;
+}
 function align(heard,story,from){
-  let c=from, miss=0;
-  for(let k=0;k<heard.length;k++){
-    const h=heard[k]; let hit=-1;
-    for(let j=c;j<Math.min(c+8,story.length);j++) if(same(h,story[j])){hit=j;break;}
-    if(hit<0 && miss>=1 && k+1<heard.length){ // Sprung: zwei Wörter in Folge weiter vorn suchen
-      for(let j=c;j<Math.min(c+80,story.length-1);j++) if(same(h,story[j])&&same(heard[k+1],story[j+1])){hit=j;break;}
+  let c=from, miss=0, k=0;
+  while(k<heard.length){
+    let hit=-1, m=null;
+    for(let j=c;j<Math.min(c+12,story.length);j++){ m=matchAt(heard,k,story,j); if(m){hit=j;break;} }
+    if(hit<0 && miss>=1 && k+1<heard.length){ // Sprung: zwei Wörter in Folge weiter vorn
+      for(let j=c;j<Math.min(c+80,story.length-1);j++) if(same(heard[k],story[j])&&same(heard[k+1],story[j+1])){hit=j;m={h:1,s:1};break;}
     }
-    if(hit>=0){ c=hit+1; miss=0; } else miss++;
+    if(hit<0 && miss>=2 && heard[k].length>=6){ // ein langes, eindeutiges Wort in der Nähe
+      const cand=[]; const hc=canon(heard[k]), hp=phon(hc); for(let j=c;j<Math.min(c+40,story.length);j++){ const sc=canon(story[j]); if(sc===hc||(sc.length>=6&&phon(sc)===hp)) cand.push(j); }
+      if(cand.length===1){ hit=cand[0]; m={h:1,s:1}; }
+    }
+    if(hit>=0){ c=hit+m.s; miss=0; k+=m.h; } else { miss++; k++; }
   }
   return c;
 }
 
-/* ---------- Oberfläche ---------- */
-const app=document.getElementById('app'), bar=document.getElementById('bar'), barInner=document.getElementById('barInner');
-let cur=null; // {story, parsed, cursor}
 const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null, listening=false, sessionBase=0, wake=null;
 
@@ -1572,7 +1621,7 @@ function startListening(){
   setStatus('on','Hört zu');
 }
 function launch(){
-  rec=new SR(); rec.lang='de-DE'; rec.continuous=true; rec.interimResults=true;
+  rec=new SR(); rec.lang='de-DE'; rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=1;
   sessionBase=cur.cursor;
   rec.onresult=e=>{
     let txt=''; for(let i=0;i<e.results.length;i++) txt+=e.results[i][0].transcript+' ';
